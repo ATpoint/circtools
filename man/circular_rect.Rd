@@ -7,20 +7,32 @@
 circular_rect(from, to, origin = 0, period = 24)
 }
 \arguments{
-\item{from, to}{Start and end of the window. Can be vectors for several windows.}
+\item{from, to}{Start and end of the window. Can be vectors for several windows. A window must not
+be longer than the period, and 0 to 24 is the entire day.}
 
 \item{origin}{The origin of the plot if it was moved with \code{\link{circular_shift}}.}
 
 \item{period}{The period, default 24.}
 }
 \value{
-A data.frame with the columns \code{window} (number of the input window), \code{xmin} and \code{xmax}, to be
-  used with \code{ggplot2::geom_rect()}.
+A data.frame with the columns \code{window} (number of the input window), \code{xmin} and
+\code{xmax}, to be used with \code{ggplot2::geom_rect()}.
 }
 \description{
-Returns the coordinates to shade a time window, for example the night or a morning window. If the window runs over
-the edge of the plot it is split into two rectangles.
+Returns the coordinates to shade a time window, for example the night or a morning window. If the
+window runs over the edge of the plot it is split into two rectangles.
 }
+\section{How it works}{
+
+A rectangle in ggplot2 needs \code{xmin} to be smaller than \code{xmax}, which is not the case
+for a window from 23 to 5. The function first calculates where the window starts in the plot,
+depending on \code{origin}, and how long it is. If start plus length is still inside of the plot,
+then one rectangle is sufficient. If not, the first rectangle goes from the start to the right
+edge, and the second one continues at the left edge with the remaining length. For 23 to 5 these
+are 23 to 24 and 0 to 5. The column \code{window} tells which rectangles belong together, so they
+can have the same colour.
+}
+
 \examples{
 # 23 to 5 crosses midnight, so two rectangles are necessary
 circular_rect(from = 23, to = 5)
@@ -28,4 +40,18 @@ circular_rect(from = 23, to = 5)
 # One is sufficient if the plot starts at 18
 circular_rect(from = 23, to = 5, origin = 18)
 
+# Several windows at once
+circular_rect(from = c(23, 11), to = c(5, 17))
+
+\dontshow{if (requireNamespace("ggplot2", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+# Shade the night behind a curve
+library(ggplot2)
+curve <- cosinor_curve(amplitude = 1, acrophase = 20)
+ggplot(curve, aes(x = time, y = value)) +
+  geom_rect(
+    data = circular_rect(from = 12, to = 24), inherit.aes = FALSE, alpha = 0.2,
+    aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf)
+  ) +
+  geom_line()
+\dontshow{\}) # examplesIf}
 }

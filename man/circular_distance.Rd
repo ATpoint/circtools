@@ -14,16 +14,27 @@ circular_distance(x, y, period = 24, absolute = FALSE)
 \item{absolute}{Logical, whether to return the distance without direction.}
 }
 \value{
-A numeric vector with values between \code{-period / 2} and \code{period / 2}. \code{NA} in, \code{NA} out.
+A numeric vector with values between \code{-period / 2} and \code{period / 2}. \code{NA}
+in, \code{NA} out.
 }
 \description{
-The shortest way around the clock from \code{y} to \code{x}. Positive values mean that \code{x} is later than
-\code{y}, negative values that it is earlier. For example, 1 and 23 are two hours apart on a 24h clock, not 22.
+The shortest way around the clock from \code{y} to \code{x}. Positive values mean that \code{x}
+is later than \code{y}, negative values that it is earlier. For example, 1 and 23 are two hours
+apart on a 24h clock, not 22.
 }
-\details{
+\section{How it works}{
+
+\code{(x - y) \%\% period} is the number of hours one has to walk clockwise from \code{y} to
+\code{x}, so always a value from 0 to 24. If this is more than half of the clock it is shorter to
+walk in the other direction. Then the period is subtracted, which gives the shorter way with a
+negative sign. For \code{x = 23} and \code{y = 1} these are 22h clockwise, or
+\code{22 - 24 = -2}h.
+
 Values may lie outside of 0 to \code{period}, for example when a time course covers several days.
-Two values exactly half a period apart are equally far in both directions, and the distance is then reported as positive.
+Two values exactly half a period apart are equally far in both directions, and the distance is
+then reported as positive.
 }
+
 \examples{
 # x is 2h later than y
 circular_distance(x = 1, y = 23)

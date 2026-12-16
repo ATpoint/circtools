@@ -27,9 +27,9 @@ make_data(
 
 \item{error_sd}{The standard deviation of the noise.}
 
-\item{use_seed}{Optional seed to make the noise of this call reproducible. The random numbers of the session are not
-affected. The default \code{NULL} gives new noise with every call, so use \code{set.seed()} once at the top of a
-script that calls this function several times.}
+\item{use_seed}{Optional seed to make the noise of this call reproducible. The random numbers of
+the session are not affected. The default \code{NULL} gives new noise with every call, so use
+\code{set.seed()} once at the top of a script that calls this function several times.}
 }
 \value{
 A data.frame with the columns \code{time} and \code{value}.

@@ -27,22 +27,23 @@ columns. Data should be normalized and on log2 scale.}
 
 \item{level}{Level of the confidence intervals.}
 
-\item{timeout_n}{Maximum number of attempts to fit a row, see \code{circacompare::circa_single()}.}
+\item{timeout_n}{Maximum number of attempts to fit a row, see
+\code{circacompare::circa_single()}.}
 
-\item{BPPARAM}{Optional BiocParallel parameter object to use several cores, see below. The default
-\code{NULL} uses one core and does not need BiocParallel.}
+\item{BPPARAM}{Optional BiocParallel parameter object to use several cores, see below. The
+default \code{NULL} uses one core and does not need BiocParallel.}
 }
 \value{
 A data.frame with one row per row of \code{x}. Columns that are also in the output of
-  \code{\link{run_cosinor}} have the same names:
+\code{\link{run_cosinor}} have the same names:
 \describe{
   \item{id}{Row name of \code{x}.}
   \item{P.Value}{P-value of \code{circa_single()} for the presence of a rhythm.}
   \item{adj.P.Val}{FDR by the method of Benjamini and Hochberg across all rows.}
   \item{acrophase, amplitude, mesor}{Time of the peak, half of the difference between peak and
   trough, and the midline.}
-  \item{acrophase_lower, acrophase_upper}{Confidence interval of the acrophase. The lower limit is
-  larger than the upper one if the interval crosses midnight, for example 23 to 1. Both are
+  \item{acrophase_lower, acrophase_upper}{Confidence interval of the acrophase. The lower limit
+  is larger than the upper one if the interval crosses midnight, for example 23 to 1. Both are
   \code{NA} if the interval covers the entire period, so if the acrophase is unknown.}
   \item{amplitude_lower, amplitude_upper, mesor_lower, mesor_upper}{Confidence intervals.}
   \item{sinphase, cosphase}{Sine and cosine coefficients that belong to amplitude and acrophase.}
@@ -52,19 +53,29 @@ A data.frame with one row per row of \code{x}. Columns that are also in the outp
 Runs \code{circacompare::circa_single()} on every row of a matrix, typically genes, and collects
 the results in one data.frame. It fits a cosinor curve by nonlinear regression.
 }
-\details{
+\section{How it works}{
+
+For every row \code{circa_single()} fits \code{mesor + amplitude * cos(angle - acrophase)} with
+\code{stats::nls()}. This method needs starting values. \code{circa_single()} chooses them at
+random, and tries again until the fit succeeds with a positive amplitude, or until
+\code{timeout_n} attempts are reached. The estimates can therefore differ in the last digits
+between two runs. The wrapper then takes the estimates and standard errors from the fit, converts
+the acrophase from radians to hours, calculates confidence intervals as estimate plus and minus
+the standard error times the quantile of the t-distribution, and finally the FDR across all rows.
+
 The circacompare package is not installed together with circtools. Get it with
 \code{install.packages("circacompare")}.
 
 Rows that cannot be fitted, for example because all values are identical, return \code{NA} and do
 not count for the FDR. Missing values in \code{x} are ignored.
 }
+
 \section{Parallelization}{
 
-Every row is fitted separately, which takes several minutes for an entire transcriptome.
-To use several cores install BiocParallel with \code{BiocManager::install("BiocParallel")} and
-provide one of its parameter objects. Rows are then processed with
-\code{BiocParallel::bplapply()} rather than \code{lapply()}:
+Every row is fitted separately, which takes several minutes for an entire transcriptome. To use
+several cores install BiocParallel with \code{BiocManager::install("BiocParallel")} and provide
+one of its parameter objects. Rows are then processed with \code{BiocParallel::bplapply()} rather
+than \code{lapply()}:
 \itemize{
   \item Linux and macOS: \code{BPPARAM = BiocParallel::MulticoreParam(workers = 4)}
   \item Windows: \code{BPPARAM = BiocParallel::SnowParam(workers = 4)}
@@ -79,6 +90,9 @@ acrophases <- c(1, 10, 23)
 x <- t(sapply(acrophases, function(a) make_data(time, acrophase = a, error_sd = 0.4)$value))
 rownames(x) <- paste0("acrophase_", acrophases)
 run_circa_single(x, time)
+
+# Options: wider confidence intervals
+run_circa_single(x, time, level = 0.99)
 
 # With two cores
 \dontrun{

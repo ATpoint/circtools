@@ -18,15 +18,25 @@ circular_peaks(time, value, n = Inf, width = NULL, period = 24)
 \item{period}{The period, default 24.}
 }
 \value{
-A data.frame with one row per peak, sorted from high to low, and the columns \code{time} and \code{value}. With
-  \code{width} also \code{start} and \code{end}, to be used with \code{\link{circular_intersect}} or
-  \code{\link{circular_rect}}.
+A data.frame with one row per peak, sorted from high to low, and the columns \code{time}
+and \code{value}. With \code{width} also \code{start} and \code{end}, to be used with
+\code{\link{circular_intersect}} or \code{\link{circular_rect}}.
 }
 \description{
-Finds the local maxima of a curve that covers one period, such as the output of \code{\link{circular_density}},
-including a peak that sits exactly at midnight. Optionally it adds a window around every peak, for example to define
-morning and evening genes based on the data rather than by hand.
+Finds the local maxima of a curve that covers one period, such as the output of
+\code{\link{circular_density}}, including a peak that sits exactly at midnight. Optionally it
+adds a window around every peak, for example to define morning and evening genes based on the
+data rather than by hand.
 }
+\section{How it works}{
+
+A point is a peak if it is higher than the point before and not lower than the point after it.
+The curve is treated as a ring: the point before the first one is the last one, so a peak at
+midnight is found like any other. There is no test whether a peak is meaningful. Every small bump
+counts, so make sure that the curve is smooth enough, or use \code{n} to only get the highest
+peaks.
+}
+
 \examples{
 set.seed(1)
 acrophases <- c(rnorm(500, 0, 1.5), rnorm(300, 13, 1.5)) \%\% 24
@@ -35,6 +45,10 @@ d <- circular_density(acrophases, density_args = list(bw = 1))
 # The two main peaks with a 6h window around each
 peaks <- circular_peaks(d$time, d$density, n = 2, width = 6)
 peaks
+
+# A small bandwidth gives many small peaks
+d2 <- circular_density(acrophases, density_args = list(bw = 0.1))
+nrow(circular_peaks(d2$time, d2$density))
 
 # Number of acrophases in the highest peak
 sum(circular_intersect(acrophases, c(peaks$start[1], peaks$end[1])))

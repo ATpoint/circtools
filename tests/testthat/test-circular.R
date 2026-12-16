@@ -92,6 +92,8 @@ test_that("circular_rect splits windows at the edge", {
   expect_equal(circular_rect(0, 24), data.frame(window = 1L, xmin = 0, xmax = 24))
   expect_equal(circular_rect(c(23, 11), c(5, 17))$window, c(1, 1, 2))
   expect_error(circular_rect(1, 1))
+  expect_error(circular_rect(0, 30), "longer")
+  expect_error(circular_rect(NA, 5))
 })
 
 test_that("circular_windows works", {

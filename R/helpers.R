@@ -1,9 +1,26 @@
 # Internal helpers, not exported ------------------------------------------------------------------
 
+# Is this one single number, so no vector, no text and not missing?
+is_number <- function(x) {
+  is.numeric(x) && length(x) == 1 && is.finite(x)
+}
+
 # The period must be one positive number
 check_period <- function(period) {
-  if (!is.numeric(period) || length(period) != 1 || !is.finite(period) || period <= 0) {
-    stop("period must be a single number > 0")
+  if (!is_number(period) || period <= 0) stop("period must be a single number > 0")
+}
+
+# The confidence level must be between 0 and 1, for example 0.95
+check_level <- function(level) {
+  if (!is_number(level) || level <= 0 || level >= 1) {
+    stop("level must be a single number between 0 and 1")
+  }
+}
+
+# Timepoints must be complete
+check_time <- function(time) {
+  if (!is.numeric(time) || any(!is.finite(time))) {
+    stop("time must be numeric, without missing values")
   }
 }
 
@@ -18,7 +35,9 @@ wrap <- function(x, period) {
 # Weights must be non-negative and parallel to the data. NULL means equal weights.
 check_weights <- function(weights, n) {
   if (is.null(weights)) return(rep(1, n))
-  if (!is.numeric(weights) || length(weights) != n) stop("weights must be numeric and have one entry per value")
+  if (!is.numeric(weights) || length(weights) != n) {
+    stop("weights must be numeric and have one entry per value")
+  }
   if (any(weights < 0, na.rm = TRUE)) stop("weights must not be negative")
   weights
 }

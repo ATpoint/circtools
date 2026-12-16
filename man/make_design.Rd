@@ -17,9 +17,9 @@ make_design(time, batch = NULL, period = 24)
 A design matrix with one row per timepoint.
 }
 \description{
-The matrix has an intercept, a sine and a cosine column, and optionally the batches. It is used internally by
-\code{\link{run_cosinor}} and is useful for other functions that need a design, such as \code{limma::voom()},
-\code{limma::arrayWeights()} or \code{edgeR::filterByExpr()}.
+The matrix has an intercept, a sine and a cosine column, and optionally the batches. It is used
+internally by \code{\link{run_cosinor}} and is useful for other functions that need a design,
+such as \code{limma::voom()}, \code{limma::arrayWeights()} or \code{edgeR::filterByExpr()}.
 }
 \examples{
 make_design(time = c(0, 6, 12, 18))

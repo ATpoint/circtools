@@ -9,23 +9,33 @@ circular_windows(width, step = width, start = 0, period = 24)
 \arguments{
 \item{width}{Width of each window.}
 
-\item{step}{Distance between the starts of two neighbouring windows. Must divide the period without remainder.
-Windows overlap if \code{step} is smaller than \code{width}.}
+\item{step}{Distance between the starts of two neighbouring windows. Must divide the period
+without remainder. Windows overlap if \code{step} is smaller than \code{width}.}
 
 \item{start}{Start of the first window.}
 
 \item{period}{The period, default 24.}
 }
 \value{
-A data.frame with the columns \code{window} (a label), \code{start}, \code{end} and \code{center}.
+A data.frame with the columns \code{window} (a label), \code{start}, \code{end} and
+\code{center}.
 }
 \description{
-Creates equally spaced, optionally overlapping windows that cover the entire period, including those that cross
-midnight. A typical use is to test genes for enriched pathways window by window.
+Creates equally spaced, optionally overlapping windows that cover the entire period, including
+those that cross midnight. A typical use is to test genes for enriched pathways window by window.
+}
+\details{
+The number of windows is \code{period / step}. With \code{step = width}, the default, every
+timepoint is in exactly one window. With a smaller \code{step} the windows overlap and every
+timepoint is in \code{width / step} windows, which gives a smoother picture but means that
+neighbouring windows are not independent. With a larger \code{step} there are gaps.
 }
 \examples{
 windows <- circular_windows(width = 6, step = 6, start = 23)
 windows
+
+# Overlapping windows
+circular_windows(width = 6, step = 3, start = 23)
 
 # Split acrophases by window
 acrophases <- c(a = 0.5, b = 4, c = 12, d = 23.5)

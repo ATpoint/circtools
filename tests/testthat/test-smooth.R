@@ -25,7 +25,9 @@ test_that("weights are used by all methods", {
   broken[1] <- 20
   w <- c(1e-8, rep(1, length(zt) - 1))
   for (m in c("gam", "loess", "cosinor")) {
-    expect_lt(max(abs(circular_smooth(zt, broken, m, weights = w)$value - circular_smooth(zt, value, m)$value)), 0.05)
+    weighted <- circular_smooth(zt, broken, m, weights = w)$value
+    clean <- circular_smooth(zt, value, m)$value
+    expect_lt(max(abs(weighted - clean)), 0.05)
   }
 })
 
@@ -49,8 +51,38 @@ test_that("the confidence interval is optional", {
   }
 })
 
+test_that("options change the curve", {
+  value <- make_data(zt, error_sd = 0.3, use_seed = 1)$value
+  curve <- function(...) circular_smooth(zt, value, ...)$value
+  expect_false(isTRUE(all.equal(curve(k = 4), curve(k = 6))))
+  expect_false(isTRUE(all.equal(curve(), curve(gamma = 5))))
+  expect_false(isTRUE(all.equal(curve("loess", span = 0.7), curve("loess", span = 1))))
+  expect_false(isTRUE(all.equal(curve("loess"), curve("loess", degree = 1))))
+})
+
+test_that("geom_circular_smooth passes method.args on", {
+  skip_if_not_installed("ggplot2")
+  d <- data.frame(time = zt, value = make_data(zt)$value)
+  d$value[1] <- 10
+  p <- ggplot2::ggplot(d, ggplot2::aes(time, value)) +
+    geom_circular_smooth(
+      method = "loess", span = 0.9, method.args = list(family = "symmetric")
+    )
+  robust <- circular_smooth(d$time, d$value, "loess", span = 0.9, family = "symmetric")
+  ordinary <- circular_smooth(d$time, d$value, "loess", span = 0.9)
+  expect_equal(ggplot2::layer_data(p)$y, robust$value)
+  expect_false(isTRUE(all.equal(robust$value, ordinary$value)))
+  expect_error(geom_circular_smooth(method.args = 1), "list")
+})
+
+test_that("the cosinor curve only needs three timepoints", {
+  time <- rep(c(0, 8, 16), each = 3)
+  expect_equal(nrow(circular_smooth(time, make_data(time)$value, "cosinor")), 200)
+  expect_error(circular_smooth(time, make_data(time)$value, "gam"), "4 different")
+})
+
 test_that("circular_smooth checks the input", {
-  expect_error(circular_smooth(c(1, 5, 9), 1:3), "four different")
+  expect_error(circular_smooth(c(1, 5, 9), 1:3), "4 different")
   expect_error(circular_smooth(zt, 1))
   expect_error(circular_smooth(zt, zt, "loess", span = 1.5))
   expect_error(circular_smooth(zt, zt, level = 2))
@@ -59,7 +91,9 @@ test_that("circular_smooth checks the input", {
 test_that("geom_circular_smooth draws one curve per group and panel", {
   skip_if_not_installed("ggplot2")
   d <- data.frame(time = rep(zt, 2), value = rnorm(60), g = rep(c("a", "b"), each = 30))
-  p <- ggplot2::ggplot(d, ggplot2::aes(time, value, colour = g)) + ggplot2::facet_wrap(~g) + geom_circular_smooth(n = 50)
+  p <- ggplot2::ggplot(d, ggplot2::aes(time, value, colour = g)) +
+    ggplot2::facet_wrap(~g) +
+    geom_circular_smooth(n = 50)
   built <- ggplot2::layer_data(p)
   expect_equal(nrow(built), 100)
   expect_equal(built$y[built$group == 1], circular_smooth(zt, d$value[1:30], n = 50)$value)

@@ -12,6 +12,7 @@ geom_circular_smooth(
   span = 0.75,
   k = NULL,
   bs = "cc",
+  method.args = list(),
   n = 200,
   level = 0.95,
   se = TRUE,
@@ -27,6 +28,8 @@ geom_circular_smooth(
 
 \item{method, period, span, k, bs, n, level}{See \code{\link{circular_smooth}}.}
 
+\item{method.args}{A list with further arguments for the method, see the section on options.}
+
 \item{se}{Logical, whether to draw the confidence interval.}
 
 \item{...}{Further arguments for the layer, for example \code{linewidth = 1}.}
@@ -41,9 +44,23 @@ Works like \code{ggplot2::geom_smooth()} but the curve is closed at the end of t
 \details{
 This function needs the ggplot2 package, which is not installed together with circtools.
 
+For every group and panel of the plot the data are handed over to \code{\link{circular_smooth}},
+which returns the curve and its confidence interval. Both are then drawn by the same geom that
+\code{geom_smooth()} uses.
+}
+\section{Options}{
+
+The most common options \code{span}, \code{k} and \code{bs} are arguments of this function.
+Everything else for \code{mgcv::gam()}, \code{stats::loess()} or \code{stats::lm()} goes into
+\code{method.args}, as in \code{geom_smooth()}. For example
+\code{method = "loess", method.args = list(family = "symmetric")} is a curve that is robust
+against outliers, and \code{method = "gam", method.args = list(gamma = 1.4)} is a smoother GAM.
+Arguments that change the look of the curve, such as \code{linewidth}, are given directly.
+
 The curve always covers the full period from 0 to \code{period}. It can be combined with
 \code{\link{circular_shift}} to start the day at another time.
 }
+
 \examples{
 \dontshow{if (requireNamespace("ggplot2", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 library(ggplot2)
@@ -62,5 +79,16 @@ ggplot(d, aes(x = time, y = value, colour = gene)) +
 ggplot(d, aes(x = time, y = value, colour = gene)) +
   geom_point() +
   geom_circular_smooth(method = "loess", span = 0.9, se = FALSE)
+
+# An outlier pulls the ordinary loess up, but not the robust one
+d$value[c(2, 32)] <- 5
+ggplot(d, aes(x = time, y = value)) +
+  geom_point() +
+  geom_circular_smooth(aes(linetype = "ordinary"), method = "loess", span = 0.9, se = FALSE) +
+  geom_circular_smooth(
+    aes(linetype = "robust"), method = "loess", span = 0.9, se = FALSE,
+    method.args = list(family = "symmetric")
+  ) +
+  facet_wrap(~gene)
 \dontshow{\}) # examplesIf}
 }

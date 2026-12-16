@@ -11,7 +11,7 @@
 - `circular_peaks()` finds peaks of a periodic curve and puts windows around them
 - `circular_windows()` creates sliding windows
 - `circular_shift()` and `circular_rect()` help with plots that do not start at midnight
-- A vignette with examples for every function
+- A vignette with examples for every function, how they work, and how their options change the result
 
 ## Changes that can affect existing code
 

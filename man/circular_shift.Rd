@@ -20,10 +20,17 @@ Numeric vector with values from 0 (included) to \code{period} (excluded).
 Plots of the day usually start at 0, which cuts through everything that happens around midnight.
 This function moves the cut to another time: \code{origin} becomes 0 and all other values follow.
 }
-\details{
-To label the axis with the original times, shift the breaks as well, see the examples.
+\section{How it works}{
+
+The new value is the time that has passed since \code{origin}, so
+\code{(x - origin) \%\% period}. With an origin of 18, a value of 23 becomes 5, and a value of 1
+becomes 7. The order around the clock and all distances stay the same.
+
+As ggplot2 then sees the shifted values, the axis has to be translated back: shift the breaks in
+the same way and label them with the original times, see the examples.
 \code{circular_shift(x, -origin)} reverses the shift.
 }
+
 \examples{
 # Start the day at 18
 shifted <- circular_shift(c(18, 23, 1, 5), origin = 18)

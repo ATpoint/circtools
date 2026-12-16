@@ -14,7 +14,8 @@ run_cosinor(
 )
 }
 \arguments{
-\item{x}{A numeric matrix or data.frame with observations such as genes in rows and samples in columns, or an \code{EList}.}
+\item{x}{A numeric matrix or data.frame with observations such as genes in rows and samples in
+columns, or an \code{EList}.}
 
 \item{time}{A numeric vector with the timepoint of each column of \code{x}.}
 
@@ -24,43 +25,74 @@ run_cosinor(
 
 \item{eBayes_args}{A list with further arguments for \code{limma::eBayes()}.}
 
-\item{batch}{Optional vector with the batch of each column of \code{x}, to adjust for differences in the baseline.}
+\item{batch}{Optional vector with the batch of each column of \code{x}, to adjust for differences
+in the baseline.}
 }
 \value{
 A data.frame with one row per row of \code{x} and these columns:
 \describe{
   \item{id}{Row name of \code{x}.}
-  \item{P.Value, adj.P.Val, F}{Moderated p-value, FDR and F-statistic of the test for rhythmicity.}
+  \item{P.Value, adj.P.Val, F}{Moderated p-value, FDR and F-statistic of the test for
+  rhythmicity.}
   \item{amplitude}{Half of the difference between peak and trough.}
   \item{acrophase}{Time of the peak.}
-  \item{mesor}{Midline of the curve. With \code{batch}, the midline averaged over the batches of all samples.}
-  \item{AveExpr}{Average of the data. It differs from the mesor if the timepoints are not balanced.}
+  \item{mesor}{Midline of the curve. With \code{batch}, the midline averaged over the batches of
+  all samples.}
+  \item{AveExpr}{Average of the data. It differs from the mesor if the timepoints are not
+  balanced.}
   \item{sinphase, cosphase}{Coefficients of the model.}
   \item{amplitude_se, acrophase_se}{Standard errors, see the section below.}
 }
 }
 \description{
-Tests every row of a matrix, typically genes, for a rhythm with a given period. The cosinor model as described in the
-\href{https://bioconductor.org/packages/release/workflows/vignettes/RNAseq123/inst/doc/designmatrices.html#cyclical-models}{limma design matrix guide}
-is fitted with \code{limma::lmFit()}, and moderated p-values are obtained with \code{limma::eBayes()}.
+Tests every row of a matrix, typically genes, for a rhythm with a given period. The cosinor model
+as described in the
+\href{https://bioconductor.org/packages/release/workflows/vignettes/RNAseq123/inst/doc/designmatrices.html#cyclical-models}{limma
+design matrix guide} is fitted with \code{limma::lmFit()}, and moderated p-values are obtained
+with \code{limma::eBayes()}.
 }
-\details{
-The data must be ready to use, so normalized, filtered and on log2 scale. The input decides on the type of analysis:
+\section{How it works}{
+
+The cosinor model describes a rhythm as
+\code{mesor + amplitude * cos(2 * pi / period * (time - acrophase))}. This is difficult to fit
+directly, because the acrophase is inside of the cosine. The same curve can be written as
+\code{mesor + a * sin(2 * pi * time / period) + b * cos(2 * pi * time / period)}. Now sine and
+cosine of the timepoints are ordinary columns of a design matrix, and the model is a linear
+regression that limma can fit for all genes at once. The steps are:
+\enumerate{
+  \item Make the design with \code{\link{make_design}} and fit it with \code{limma::lmFit()}.
+  \item Moderate the variances with \code{limma::eBayes()}, so genes borrow information from each
+  other.
+  \item Test with an F-test whether \code{a} and \code{b} are both zero, so whether there is no
+  rhythm.
+  \item Translate back: \code{a} and \code{b} are the two sides of a right triangle, so the
+  amplitude is its long side \code{sqrt(a^2 + b^2)}, and the acrophase is its angle
+  \code{atan2(a, b)}, converted to hours.
+}
+}
+
+\section{Input}{
+
+The data must be ready to use, so normalized, filtered and on log2 scale. The input decides on
+the type of analysis:
 \itemize{
   \item limma: a matrix with normalized log2 data.
-  \item limma-trend: a matrix with logCPMs from RNA-seq, together with \code{eBayes_args = list(trend = TRUE)}.
+  \item limma-trend: a matrix with logCPMs from RNA-seq, together with
+  \code{eBayes_args = list(trend = TRUE)}.
   \item limma-voom: the output of \code{limma::voom()} or \code{limma::voomWithQualityWeights()}.
 }
 Weights stored in an \code{EList} are used automatically. Sample weights can be estimated with
 \code{limma::arrayWeights()} based on the design from \code{\link{make_design}}.
 }
+
 \section{Standard errors}{
 
-The standard errors of amplitude and acrophase are derived from those of the sine and cosine coefficients by the delta
-method, using the moderated variance from \code{limma::eBayes()}. They are approximations that are good for clearly
-rhythmic rows, but not meaningful if the amplitude is close to zero, as then no acrophase exists. With weights
-that differ between rows, such as from voom, the correlation between the two coefficients is approximated by that of the
-unweighted design, as \code{limma::contrasts.fit()} does.
+The standard errors of amplitude and acrophase are derived from those of the sine and cosine
+coefficients by the delta method, using the moderated variance from \code{limma::eBayes()}. They
+are approximations that are good for clearly rhythmic rows, but not meaningful if the amplitude
+is close to zero, as then no acrophase exists. With weights that differ between rows, such as
+from voom, the correlation between the two coefficients is approximated by that of the unweighted
+design, as \code{limma::contrasts.fit()} does.
 }
 
 \examples{
@@ -86,8 +118,13 @@ batch <- rep(c("a", "b"), each = ncol(x))
 run_cosinor(x2, time2)
 run_cosinor(x2, time2, batch = batch)
 
+# Options for limma, here limma-trend, robust against genes with unusual variance
+genes <- matrix(rnorm(100 * length(time), mean = 8), nrow = 100)
+r <- run_cosinor(genes, time, eBayes_args = list(trend = TRUE, robust = TRUE))
+head(r, 2)
+
 }
 \seealso{
-\code{\link{run_circa_single}} to use circacompare,
-  \code{\link{cosinor_curve}} to draw the fitted curves, \code{\link{cosinor_power}} to plan the sample size.
+\code{\link{run_circa_single}} to use circacompare, \code{\link{cosinor_curve}} to draw
+the fitted curves, \code{\link{cosinor_power}} to plan the sample size.
 }

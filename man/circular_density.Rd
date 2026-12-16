@@ -9,27 +9,48 @@ circular_density(x, from = 0, to = 24, weights = NULL, density_args = list())
 \arguments{
 \item{x}{Numeric vector.}
 
-\item{from, to}{Start and end of the period, default 0 and 24. The period is \code{to - from}.
-Use for example -12 and 12 to have midnight in the middle.}
+\item{from, to}{Start and end of the period, default 0 and 24. The period is \code{to - from}. Use
+for example -12 and 12 to have midnight in the middle.}
 
 \item{weights}{Optional non-negative weights parallel to \code{x}, for example amplitudes.}
 
-\item{density_args}{A list with further arguments for \code{stats::density()}, for example \code{list(bw = 1)}.
-The default bandwidth is 0.5. Automatic bandwidths such as \code{list(bw = "SJ")} are calculated on the original data
-before copying. They assume one main peak and tend to oversmooth data with a morning and an evening peak.}
+\item{density_args}{A list with further arguments for \code{stats::density()}, for example
+\code{list(bw = 1)}. The default bandwidth is 0.5. Automatic bandwidths such as
+\code{list(bw = "SJ")} are calculated on the original data before copying. They assume one main
+peak and tend to oversmooth data with a morning and an evening peak.}
 }
 \value{
 A data.frame with the columns \code{time} and \code{density}.
 }
 \description{
-Kernel density for periodic values such as acrophases. An ordinary density does not know that 23.9 and 0.1 are
-neighbours and therefore drops at both ends of the day even if most of the data are there.
+Kernel density for periodic values such as acrophases. An ordinary density does not know that
+23.9 and 0.1 are neighbours and therefore drops at both ends of the day even if most of the data
+are there.
 }
-\details{
-The data are copied once to the front and once to the rear, so that every value has its neighbours from the other
-side of midnight. Then \code{stats::density()} is run and only the original period is returned.
-The result is scaled so that the area under the curve over one period is 1.
+\section{How it works}{
+
+A density puts a small bell curve on every value and adds them up. Close to midnight a part of
+the bell reaches over the edge of the day and would be lost. Therefore:
+\enumerate{
+  \item The data are copied twice, once shifted by one period to the front and once to the rear.
+  A value of 23.9 then also exists at -0.1, right next to a value of 0.1.
+  \item \code{stats::density()} is run on all three copies.
+  \item Only the original period is returned. What the bells lose on one side comes back from the
+  copy on the other.
+  \item As only a third of the copied data is in this range, the result is multiplied by three.
+  The area under the curve over one period is then 1, as for any density.
 }
+}
+
+\section{Options}{
+
+The bandwidth \code{bw} is the width of the bells in hours, and has the largest influence on the
+result. A small one shows every detail but also noise, a large one is smooth but may merge two
+groups into one. Set it with \code{density_args = list(bw = 1)}. Other useful options are
+\code{adjust} to multiply the bandwidth, \code{n} for the number of points, and \code{kernel} for
+the shape of the bells.
+}
+
 \examples{
 set.seed(1)
 acrophases <- rnorm(500, mean = 0, sd = 2) \%\% 24
@@ -42,6 +63,13 @@ lines(density(acrophases, bw = 0.5, from = 0, to = 24), lty = 2)
 amplitudes <- runif(500)
 d <- circular_density(acrophases, weights = amplitudes, density_args = list(bw = 1))
 head(d)
+
+# The bandwidth decides on the level of detail
+plot(circular_density(acrophases, density_args = list(bw = 0.2)), type = "l")
+lines(circular_density(acrophases, density_args = list(bw = 2)), lty = 2)
+
+# Midnight in the center
+plot(circular_density(acrophases, from = -12, to = 12), type = "l")
 
 }
 \seealso{

@@ -24,7 +24,8 @@ cosinor_curve(
 
 \item{id}{Optional names for the curves, default is 1, 2, 3 and so on.}
 
-\item{time}{The timepoints at which to calculate the curve, default is 200 points over one period.}
+\item{time}{The timepoints at which to calculate the curve, default is 200 points over one
+period.}
 
 \item{period}{The period, default 24.}
 }
@@ -32,12 +33,12 @@ cosinor_curve(
 A data.frame with the columns \code{id}, \code{time} and \code{value}.
 }
 \description{
-Calculates the curve that belongs to the parameters of a cosinor model, for example to draw the fit of
-\code{\link{run_cosinor}}. No data are necessary.
+Calculates the curve that belongs to the parameters of a cosinor model, for example to draw the
+fit of \code{\link{run_cosinor}}. No data are necessary.
 }
 \details{
-Provide either \code{amplitude} and \code{acrophase}, or the model coefficients \code{sinphase} and \code{cosphase}.
-For several curves at once, such as several genes, provide vectors.
+Provide either \code{amplitude} and \code{acrophase}, or the model coefficients \code{sinphase}
+and \code{cosphase}. For several curves at once, such as several genes, provide vectors.
 }
 \examples{
 # From amplitude and acrophase

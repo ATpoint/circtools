@@ -3,6 +3,15 @@
 #' Runs \code{circacompare::circa_single()} on every row of a matrix, typically genes, and collects
 #' the results in one data.frame. It fits a cosinor curve by nonlinear regression.
 #'
+#' @section How it works:
+#' For every row \code{circa_single()} fits \code{mesor + amplitude * cos(angle - acrophase)} with
+#' \code{stats::nls()}. This method needs starting values. \code{circa_single()} chooses them at
+#' random, and tries again until the fit succeeds with a positive amplitude, or until
+#' \code{timeout_n} attempts are reached. The estimates can therefore differ in the last digits
+#' between two runs. The wrapper then takes the estimates and standard errors from the fit, converts
+#' the acrophase from radians to hours, calculates confidence intervals as estimate plus and minus
+#' the standard error times the quantile of the t-distribution, and finally the FDR across all rows.
+#'
 #' The circacompare package is not installed together with circtools. Get it with
 #' \code{install.packages("circacompare")}.
 #'
@@ -10,10 +19,10 @@
 #' not count for the FDR. Missing values in \code{x} are ignored.
 #'
 #' @section Parallelization:
-#' Every row is fitted separately, which takes several minutes for an entire transcriptome.
-#' To use several cores install BiocParallel with \code{BiocManager::install("BiocParallel")} and
-#' provide one of its parameter objects. Rows are then processed with
-#' \code{BiocParallel::bplapply()} rather than \code{lapply()}:
+#' Every row is fitted separately, which takes several minutes for an entire transcriptome. To use
+#' several cores install BiocParallel with \code{BiocManager::install("BiocParallel")} and provide
+#' one of its parameter objects. Rows are then processed with \code{BiocParallel::bplapply()} rather
+#' than \code{lapply()}:
 #' \itemize{
 #'   \item Linux and macOS: \code{BPPARAM = BiocParallel::MulticoreParam(workers = 4)}
 #'   \item Windows: \code{BPPARAM = BiocParallel::SnowParam(workers = 4)}
@@ -26,20 +35,21 @@
 #' @param weights Optional vector with one weight per sample, for example from
 #'   \code{limma::arrayWeights()}.
 #' @param level Level of the confidence intervals.
-#' @param timeout_n Maximum number of attempts to fit a row, see \code{circacompare::circa_single()}.
-#' @param BPPARAM Optional BiocParallel parameter object to use several cores, see below. The default
-#'   \code{NULL} uses one core and does not need BiocParallel.
+#' @param timeout_n Maximum number of attempts to fit a row, see
+#'   \code{circacompare::circa_single()}.
+#' @param BPPARAM Optional BiocParallel parameter object to use several cores, see below. The
+#'   default \code{NULL} uses one core and does not need BiocParallel.
 #'
 #' @return A data.frame with one row per row of \code{x}. Columns that are also in the output of
-#'   \code{\link{run_cosinor}} have the same names:
+#' \code{\link{run_cosinor}} have the same names:
 #' \describe{
 #'   \item{id}{Row name of \code{x}.}
 #'   \item{P.Value}{P-value of \code{circa_single()} for the presence of a rhythm.}
 #'   \item{adj.P.Val}{FDR by the method of Benjamini and Hochberg across all rows.}
 #'   \item{acrophase, amplitude, mesor}{Time of the peak, half of the difference between peak and
 #'   trough, and the midline.}
-#'   \item{acrophase_lower, acrophase_upper}{Confidence interval of the acrophase. The lower limit is
-#'   larger than the upper one if the interval crosses midnight, for example 23 to 1. Both are
+#'   \item{acrophase_lower, acrophase_upper}{Confidence interval of the acrophase. The lower limit
+#'   is larger than the upper one if the interval crosses midnight, for example 23 to 1. Both are
 #'   \code{NA} if the interval covers the entire period, so if the acrophase is unknown.}
 #'   \item{amplitude_lower, amplitude_upper, mesor_lower, mesor_upper}{Confidence intervals.}
 #'   \item{sinphase, cosphase}{Sine and cosine coefficients that belong to amplitude and acrophase.}
@@ -55,6 +65,9 @@
 #' rownames(x) <- paste0("acrophase_", acrophases)
 #' run_circa_single(x, time)
 #'
+#' # Options: wider confidence intervals
+#' run_circa_single(x, time, level = 0.99)
+#'
 #' # With two cores
 #' \dontrun{
 #' run_circa_single(x, time, BPPARAM = BiocParallel::MulticoreParam(workers = 2))
@@ -69,18 +82,18 @@ run_circa_single <- function(x, time, period = 24, weights = NULL, level = 0.95,
   if (!is.matrix(x) && !is.data.frame(x)) stop("x must be a numeric matrix or data.frame")
   x <- as.matrix(x)
   if (!is.numeric(x)) stop("x must be numeric")
-  if (!is.numeric(time) || any(!is.finite(time))) stop("time must be numeric, without missing values")
+  check_time(time)
   if (length(time) != ncol(x)) stop("time must have one entry per column of x")
   weights <- check_weights(weights, ncol(x))
   if (anyNA(weights)) stop("weights must not contain missing values")
-  if (!is.numeric(level) || length(level) != 1 || is.na(level) || level <= 0 || level >= 1) {
-    stop("level must be a single number between 0 and 1")
-  }
+  check_level(level)
   if (is.null(rownames(x))) rownames(x) <- paste0("row_", seq_len(nrow(x)))
 
   # One row at a time, on one or on several cores
   rows <- lapply(seq_len(nrow(x)), function(i) as.numeric(x[i, ]))
-  args <- list(time = time, period = period, weights = weights, level = level, timeout_n = timeout_n)
+  args <- list(
+    time = time, period = period, weights = weights, level = level, timeout_n = timeout_n
+  )
   if (is.null(BPPARAM)) {
     fits <- do.call(lapply, c(list(rows, fit_circa_single), args))
   } else {
@@ -107,13 +120,17 @@ run_circa_single <- function(x, time, period = 24, weights = NULL, level = 0.95,
 
 # Fit a single row and return a named vector, which is all NA if the fit is not possible
 fit_circa_single <- function(y, time, period, weights, level, timeout_n) {
-  estimates <- c("acrophase", "amplitude", "mesor")
-  columns <- c("P.Value", t(outer(estimates, c("", "_lower", "_upper"), paste0)), "sinphase", "cosphase")
+  columns <- c(
+    "P.Value", "acrophase", "acrophase_lower", "acrophase_upper",
+    "amplitude", "amplitude_lower", "amplitude_upper",
+    "mesor", "mesor_lower", "mesor_upper", "sinphase", "cosphase"
+  )
   result <- stats::setNames(rep(NA_real_, length(columns)), columns)
 
   ok <- is.finite(y)
   d <- data.frame(time = time[ok], value = y[ok])
-  if (nrow(d) < 4 || length(unique(d$time %% period)) < 3 || all(d$value == d$value[1])) return(result)
+  too_few <- nrow(d) < 4 || length(unique(d$time %% period)) < 3
+  if (too_few || all(d$value == d$value[1])) return(result)
 
   fit <- tryCatch(
     circacompare::circa_single(
@@ -124,7 +141,8 @@ fit_circa_single <- function(y, time, period, weights, level, timeout_n) {
   )
   if (is.null(fit)) return(result)
 
-  # circacompare calls the mesor k, the amplitude alpha, and the acrophase in radians phi
+  # circacompare calls the mesor k, the amplitude alpha, and the acrophase in radians phi.
+  # "half" is half of the width of the confidence interval.
   s <- summary(fit)$coefficients
   b <- s[, "Estimate"]
   half <- qt((1 + level) / 2, stats::df.residual(fit)) * s[, "Std. Error"]
@@ -136,6 +154,7 @@ fit_circa_single <- function(y, time, period, weights, level, timeout_n) {
   result["mesor"] <- b["k"]
   result[c("mesor_lower", "mesor_upper")] <- b["k"] + c(-1, 1) * half["k"]
   result["acrophase"] <- rad2period(b[["phi"]], period)
+  # An interval as wide as the entire day means that the acrophase is unknown, so leave it NA
   if (half_hours < period / 2) {
     result[c("acrophase_lower", "acrophase_upper")] <-
       wrap(result[["acrophase"]] + c(-1, 1) * half_hours, period)

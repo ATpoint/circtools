@@ -9,7 +9,9 @@ on:
       - '*.MD'
       - '*.ignore'
       - LICENSE
-     
+  # Also test contributions from forks
+  pull_request:
+
 jobs:
   
   circtools:
@@ -18,7 +20,7 @@ jobs:
 
     steps:
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # Run everything via the Bioconductor docker image as it has almost all dependencies preinstalled.
       # The check includes the tests, the examples and the vignette.

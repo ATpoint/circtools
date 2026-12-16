@@ -17,9 +17,17 @@ circular_intersect(query, window, period = 24)
 A logical vector parallel to \code{query}. \code{NA} in, \code{NA} out.
 }
 \description{
-The window may cross midnight. Its lower limit is included, its upper limit is not, so that neighbouring windows
-such as 23-5 and 5-11 never share a value.
+The window may cross midnight. Its lower limit is included, its upper limit is not, so that
+neighbouring windows such as 23-5 and 5-11 never share a value.
 }
+\section{How it works}{
+
+The clock is turned so that the window opens at 0. A value is inside if the time since opening is
+smaller than the width of the window. For the window 23 to 5 the width is 6h. An acrophase of 1
+is 2h after opening, so inside. An acrophase of 22 is 23h after opening, so outside. In this way
+midnight needs no special treatment.
+}
+
 \examples{
 # An acrophase of 1 is inside of the window from 23 to 5
 circular_intersect(query = 1, window = c(23, 5))

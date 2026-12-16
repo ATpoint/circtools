@@ -1,6 +1,8 @@
 set.seed(1)
 zt <- rep(seq(1, 21, 4), each = 4)
-x <- t(sapply(c(23.8, 6, 13), function(a) make_data(zt, acrophase = a, mesor = 8, error_sd = 0.4)$value))
+x <- t(sapply(c(23.8, 6, 13), function(a) {
+  make_data(zt, acrophase = a, mesor = 8, error_sd = 0.4)$value
+}))
 rownames(x) <- c("a", "b", "c")
 
 test_that("run_circa_single agrees with circacompare", {
@@ -42,7 +44,8 @@ test_that("rows that cannot be fitted are NA, missing values are ignored", {
   expect_warning(r <- run_circa_single(y, zt), "2 row")
   expect_equal(is.na(r$P.Value), c(FALSE, FALSE, FALSE, TRUE, TRUE))
   expect_equal(r$adj.P.Val[1:3], p.adjust(r$P.Value[1:3], "BH"))
-  expect_equal(r["b", "amplitude"], run_circa_single(x[2, -1, drop = FALSE], zt[-1])$amplitude, tolerance = 1e-4)
+  without_first <- run_circa_single(x[2, -1, drop = FALSE], zt[-1])
+  expect_equal(r["b", "amplitude"], without_first$amplitude, tolerance = 1e-4)
 })
 
 test_that("weights are used", {
@@ -60,7 +63,8 @@ test_that("the result is the same with BiocParallel", {
   skip_if_not_installed("circacompare", "0.2.0")
   skip_if_not_installed("BiocParallel")
   serial <- run_circa_single(x, zt)
-  expect_equal(run_circa_single(x, zt, BPPARAM = BiocParallel::SerialParam()), serial, tolerance = 1e-4)
+  parallel <- run_circa_single(x, zt, BPPARAM = BiocParallel::SerialParam())
+  expect_equal(parallel, serial, tolerance = 1e-4)
   expect_error(run_circa_single(x, zt, BPPARAM = 4), "BPPARAM")
 })
 

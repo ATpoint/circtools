@@ -7,7 +7,8 @@
 rad2period(x, period = 24)
 }
 \arguments{
-\item{x}{Numeric vector of angles in radians. Negative angles and angles beyond one full circle are allowed.}
+\item{x}{Numeric vector of angles in radians. Negative angles and angles beyond one full circle
+are allowed.}
 
 \item{period}{The period, default 24.}
 }
@@ -15,8 +16,8 @@ rad2period(x, period = 24)
 Numeric vector with values from 0 (included) to \code{period} (excluded).
 }
 \description{
-Functions such as \code{atan2()} return the acrophase as an angle. This converts it to hours, or whatever unit the
-period has.
+Functions such as \code{atan2()} return the acrophase as an angle. This converts it to hours, or
+whatever unit the period has.
 }
 \examples{
 # Half a circle is 12h

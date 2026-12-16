@@ -11,22 +11,31 @@ vignette: >
 ---
 
 ```{r setup, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 3, fig.align = "center", dpi = 120)
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 3, fig.align = "center", dpi = 120
+)
 library(ggplot2)
 has_circacompare <- requireNamespace("circacompare", quietly = TRUE)
-theme_set(theme_classic(base_size = 11) + theme(legend.position = "top", strip.background = element_blank()))
+theme_set(
+  theme_classic(base_size = 11) +
+    theme(legend.position = "top", strip.background = element_blank())
+)
 options(
   ggplot2.discrete.colour = c("#257de0", "#f47230", "#666666"),
   ggplot2.discrete.fill = c("#257de0", "#f47230", "#666666")
 )
 ```
 
-A clock has no beginning and no end: 23:00 and 01:00 are two hours apart, not 22. Most standard functions in R do not
-know this. They treat time as a straight line that is cut at midnight, and results are wrong for everything that happens
-close to this cut. The functions in this package respect that the data are circular.
+A clock has no beginning and no end: 23:00 and 01:00 are two hours apart, not 22. Most standard
+functions in R do not know this. They treat time as a straight line that is cut at midnight, and
+results are wrong for everything that happens close to this cut. The functions in this package
+respect that the data are circular.
 
-All times are in hours with a period of 24 by default, and every function has a `period` argument for other rhythms.
-All data in this document are simulated, so we know the correct answer.
+All times are in hours with a period of 24 by default, and every function has a `period` argument
+for other rhythms. All data in this document are simulated, so we know the correct answer.
+
+For the more complicated functions there is a part on *how it works*, and one on *options* that
+shows how they change the result. The help pages, for example `?circular_smooth`, have all details.
 
 ```{r}
 library(circtools)
@@ -50,12 +59,47 @@ colours_compare <- scale_colour_manual(values = c("#f47230", "#257de0"))
 
 # Rhythmicity
 
-Three terms describe a rhythm in the cosinor model: the **mesor** is the midline of the curve, the **amplitude** is the
-distance from the midline to the peak, and the **acrophase** is the time of the peak.
+Three terms describe a rhythm in the cosinor model: the **mesor** is the midline of the curve, the
+**amplitude** is the distance from the midline to the peak, and the **acrophase** is the time of the
+peak.
 
 ## `run_cosinor()`: find rhythmic genes
 
-We simulate 1000 genes that were measured every 4h with four replicates. The first 200 are rhythmic.
+**How it works.** A rhythm with any amplitude and any acrophase is the sum of one sine and one
+cosine wave. They always peak at the same times, 6h and 0h, and only differ in height. This is the
+trick of the cosinor model: instead of searching for the acrophase, which is difficult, only two
+heights have to be estimated. This is an ordinary linear regression that limma can do for thousands
+of genes at once.
+
+```{r, fig.alt = "A cosinor curve is the sum of a sine and a cosine wave"}
+hours <- seq(0, 24, by = 0.1)
+sine <- 0.8 * sin(2 * pi * hours / 24)
+cosine <- -0.6 * cos(2 * pi * hours / 24)
+
+waves <- c("0.8 * sine", "-0.6 * cosine", "sum")
+parts <- data.frame(
+  time = hours, value = c(sine, cosine, sine + cosine),
+  wave = factor(rep(waves, each = length(hours)), waves)
+)
+
+ggplot(parts, aes(x = time, y = value, colour = wave)) +
+  geom_line(linewidth = 0.8) +
+  scale_x_continuous(breaks = seq(0, 24, 6)) +
+  scale_colour_manual(values = c("grey60", "grey80", "#257de0")) +
+  labs(x = "time [h]", colour = NULL)
+```
+
+The two heights, called `sinphase` and `cosphase` in the output, are then translated to amplitude
+and acrophase:
+
+```{r}
+c(amplitude = sqrt(0.8^2 + (-0.6)^2), acrophase = rad2period(atan2(0.8, -0.6)))
+```
+
+A gene is rhythmic if the two heights are not both zero, which is what the F-test of limma tests.
+
+**Example.** We simulate 1000 genes that were measured every 4h with four replicates. The first 200
+are rhythmic.
 
 ```{r}
 time <- rep(seq(1, 21, by = 4), each = 4)
@@ -78,8 +122,8 @@ called <- factor(result$adj.P.Val < 0.05, c(TRUE, FALSE), c("significant", "not 
 table(truth, called)
 ```
 
-The estimated acrophases agree with the true ones. The points in the corners are not errors, as 0 and 24 are the
-same time.
+The estimated acrophases agree with the true ones. The points in the corners are not errors, as 0
+and 24 are the same time.
 
 ```{r, fig.width = 3.4, fig.height = 3.4, fig.alt = "Estimated against true acrophase, points follow the diagonal"}
 d <- data.frame(true = true_acrophase, estimated = result$acrophase[1:200])
@@ -91,8 +135,8 @@ ggplot(d, aes(x = true, y = estimated)) +
   labs(x = "true acrophase [h]", y = "estimated acrophase [h]")
 ```
 
-**Batches.** A difference in the baseline between two batches can hide a perfect rhythm. Adding the batch to the model
-solves this.
+**Batches.** A difference in the baseline between two batches can hide a perfect rhythm. Adding the
+batch to the model solves this.
 
 ```{r, fig.alt = "Two batches with the same rhythm but different baseline"}
 two_batches <- data.frame(time = rep(time, 2), batch = rep(c("A", "B"), each = length(time)))
@@ -111,8 +155,8 @@ ggplot(two_batches, aes(x = time, y = value, colour = batch)) +
   labs(x = "time [h]")
 ```
 
-**RNA-seq.** For logCPMs use the limma-trend method, optionally with sample weights. As `run_cosinor()` is based on limma,
-all options of `lmFit()` and `eBayes()` are available.
+**RNA-seq.** For logCPMs use the limma-trend method, optionally with sample weights. As
+`run_cosinor()` is based on limma, all options of `lmFit()` and `eBayes()` are available.
 
 ```{r}
 weights <- limma::arrayWeights(expression, design = make_design(time))
@@ -124,16 +168,18 @@ result <- run_cosinor(
 
 ## `run_circa_single()`: rhythmic genes with circacompare
 
-The [circacompare](https://cran.r-project.org/package=circacompare) package fits the cosinor curve by nonlinear regression, one
-gene at a time. `run_circa_single()` runs its function `circa_single()` on all genes and returns one table, including
-confidence intervals. circacompare is optional and must be installed separately.
+The [circacompare](https://cran.r-project.org/package=circacompare) package fits the cosinor curve
+by nonlinear regression, one gene at a time. `run_circa_single()` runs its function `circa_single()`
+on all genes and returns one table, including confidence intervals. circacompare is optional and
+must be installed separately.
 
 ```{r, eval = has_circacompare}
 circa <- run_circa_single(expression[1:20, ], time)
 head(circa, 3)
 ```
 
-Fitting every gene on its own is slow. With BiocParallel, which is optional as well, it runs on several cores:
+Fitting every gene on its own is slow. With BiocParallel, which is optional as well, it runs on
+several cores:
 
 ```{r, eval = FALSE}
 # On Windows use SnowParam() rather than MulticoreParam()
@@ -142,8 +188,8 @@ circa <- run_circa_single(expression, time, BPPARAM = BiocParallel::MulticorePar
 
 ## `make_design()`: use the cosinor model in other functions
 
-The design matrix is necessary if another function asks for it, as `arrayWeights()` above, or `limma::voom()` and
-`edgeR::filterByExpr()`.
+The design matrix is necessary if another function asks for it, as `arrayWeights()` above, or
+`limma::voom()` and `edgeR::filterByExpr()`.
 
 ```{r}
 make_design(time = c(1, 7, 13, 19))
@@ -152,7 +198,8 @@ make_design(time = c(1, 7, 13, 19))
 colnames(make_design(time = rep(c(1, 7, 13, 19), 2), batch = rep(c("A", "B"), each = 4)))
 ```
 
-It also detects experiments that cannot be analyzed. Two timepoints 12h apart do not define a rhythm:
+It also detects experiments that cannot be analyzed. Two timepoints 12h apart do not define a
+rhythm:
 
 ```{r, error = TRUE}
 make_design(time = c(1, 1, 13, 13))
@@ -160,8 +207,8 @@ make_design(time = c(1, 1, 13, 13))
 
 ## `cosinor_power()`: how many replicates are necessary?
 
-For log2 data, a 1.5-fold change between peak and trough is an amplitude of `log2(1.5) / 2`. How many replicates per
-timepoint detect this with 80% power, if the standard deviation is 0.4?
+For log2 data, a 1.5-fold change between peak and trough is an amplitude of `log2(1.5) / 2`. How
+many replicates per timepoint detect this with 80% power, if the standard deviation is 0.4?
 
 ```{r}
 p <- cosinor_power(time = seq(1, 21, by = 4), n = 1:15, amplitude = log2(1.5) / 2, sd = 0.4)
@@ -183,8 +230,17 @@ ggplot(power, aes(x = n, y = power, colour = fold_change)) +
   labs(x = "replicates per timepoint", colour = "peak vs trough")
 ```
 
-The choice of timepoints matters as well. Sampling only during the first half of the day wastes most of the samples, because rhythms with
-certain acrophases are then almost invisible:
+**Options.** If many genes are tested, the cutoff for each gene must be stricter, which costs power:
+
+```{r}
+alphas <- c("0.05" = 0.05, "0.01" = 0.01, "0.001" = 0.001)
+sapply(alphas, function(a) {
+  cosinor_power(seq(1, 21, by = 4), n = 7, amplitude = log2(1.5) / 2, sd = 0.4, alpha = a)$power
+})
+```
+
+The choice of timepoints matters as well. Sampling only during the first half of the day wastes most
+of the samples, because rhythms with certain acrophases are then almost invisible:
 
 ```{r}
 designs <- list(around_the_clock = seq(1, 21, by = 4), first_half_only = seq(1, 11, by = 2))
@@ -195,9 +251,10 @@ t(sapply(designs, cosinor_power, n = 5, amplitude = 0.5, sd = 0.4))
 
 ## `geom_circular_smooth()`: the right curve in a ggplot
 
-Curves from `geom_smooth()` do not know that 24h continues at 0h. Even a cyclic spline (`bs = "cc"`) has a trap:
-without further settings it closes the circle at the *first and last sampled timepoint*. If samples were taken from 1h to 21h
-it forces both to have the same value. `geom_circular_smooth()` closes the circle at 24h.
+Curves from `geom_smooth()` do not know that 24h continues at 0h. Even a cyclic spline (`bs = "cc"`)
+has a trap: without further settings it closes the circle at the *first and last sampled timepoint*.
+If samples were taken from 1h to 21h it forces both to have the same value. `geom_circular_smooth()`
+closes the circle at 24h.
 
 ```{r, fig.height = 3.2, fig.alt = "Cyclic spline from geom_smooth misses the data, geom_circular_smooth follows them"}
 d <- make_data(time, amplitude = 1, acrophase = 3, error_sd = 0.15)
@@ -216,8 +273,9 @@ ggplot(d, aes(x = time, y = value)) +
   labs(x = "time [h]", colour = NULL)
 ```
 
-There are three methods. The cosinor is always a symmetric wave. GAM and loess adapt to the data, which is the
-better choice if the purpose of the plot is to show what the data look like. Here is a gene with a short, sharp peak:
+There are three methods. The cosinor is always a symmetric wave. GAM and loess adapt to the data,
+which is the better choice if the purpose of the plot is to show what the data look like. Here is a
+gene with a short, sharp peak:
 
 ```{r, fig.height = 2.8, fig.width = 7, fig.alt = "Three panels with the same data and GAM, loess and cosinor curves"}
 time_2h <- rep(seq(0, 22, by = 2), each = 4)
@@ -240,8 +298,8 @@ ggplot(sharp, aes(x = time, y = value)) +
   labs(x = "time [h]")
 ```
 
-Colours, groups and facets work as usual. Note the factor: without it the groups are sorted by alphabet and the evening comes
-before the morning.
+Colours, groups and facets work as usual. Note the factor: without it the groups are sorted by
+alphabet and the evening comes before the morning.
 
 ```{r, fig.alt = "Two genes with opposite rhythm and a curve for each"}
 genes <- rbind(
@@ -258,10 +316,32 @@ ggplot(genes, aes(x = time, y = value, colour = gene)) +
   labs(x = "time [h]", colour = NULL)
 ```
 
+**Options.** `span`, `k`, `bs` and `level` are arguments of the function. Everything else that
+`gam()` or `loess()` understand goes into `method.args`, as in `geom_smooth()`. Here
+`family = "symmetric"` makes loess robust, so that it ignores the two outlier samples:
+
+```{r, fig.alt = "Ordinary loess is pulled up by outliers, robust loess is not"}
+d <- make_data(rep(seq(0, 22, by = 2), each = 4), acrophase = 6, error_sd = 0.2)
+d$value[c(37, 38)] <- 5
+type <- factor(c("ordinary", "robust"))
+
+ggplot(d, aes(x = time, y = value)) +
+  geom_point(size = 0.8, colour = "grey50") +
+  geom_circular_smooth(aes(colour = type[1]), method = "loess", span = 0.5, se = FALSE) +
+  geom_circular_smooth(
+    aes(colour = type[2]), method = "loess", span = 0.5, se = FALSE,
+    method.args = list(family = "symmetric")
+  ) +
+  colours_compare +
+  scale_x_continuous(breaks = seq(0, 24, 6)) +
+  labs(x = "time [h]", colour = "loess")
+```
+
 ## `circular_smooth()`: the numbers behind the curve
 
-This is the function that does the work for `geom_circular_smooth()`. Use it to calculate with the curve, for example to find
-the peak and trough without assuming a cosine shape, or for a custom plot as in the three panels above.
+This is the function that does the work for `geom_circular_smooth()`. Use it to calculate with the
+curve, for example to find the peak and trough without assuming a cosine shape, or for a custom plot
+as in the three panels above.
 
 ```{r}
 fit <- circular_smooth(sharp$time, sharp$value, method = "gam")
@@ -270,11 +350,41 @@ head(fit, 3)
 c(peak = fit$time[which.max(fit$value)], trough = fit$time[which.min(fit$value)])
 ```
 
-For loess, `span` controls how smooth the curve is. It is the fraction of the day that is used for each local fit.
+**How it works.** An ordinary smoother has no data before 0h and after 22h, so nothing guides the
+curve at the edges. The solution is to copy the data to the front and to the rear. The edges of the
+day are then in the middle of the data. The curve is fitted through all three copies, and only the
+part between the dashed lines is returned:
+
+```{r, fig.width = 7, fig.alt = "Data and their copies before and after, with a smooth curve through all of them"}
+copies <- rbind(
+  data.frame(time = sharp$time - 24, value = sharp$value, data = "copy"),
+  data.frame(time = sharp$time, value = sharp$value, data = "original"),
+  data.frame(time = sharp$time + 24, value = sharp$value, data = "copy")
+)
+copies$data <- factor(copies$data, c("original", "copy"))
+
+ggplot(copies, aes(x = time, y = value)) +
+  geom_vline(xintercept = c(0, 24), linetype = "dashed") +
+  geom_point(aes(colour = data), size = 0.8) +
+  geom_smooth(
+    method = "loess", formula = y ~ x, span = 0.4 / 3, n = 400, se = FALSE, colour = "black"
+  ) +
+  scale_colour_manual(values = c("#257de0", "grey70")) +
+  scale_x_continuous(breaks = seq(-24, 48, 12)) +
+  labs(x = "time [h]")
+```
+
+This is done for loess. The default GAM uses a cyclic spline, which is periodic by itself and needs
+no copies.
+
+**Options for loess.** `span` is the fraction of the day that is used for the fit at each point of
+the curve. A small value follows every detail and also the noise, a large one is smooth but flattens
+the peak:
 
 ```{r, fig.alt = "Loess with three different spans"}
 spans <- lapply(c(0.3, 0.6, 1), function(s) {
-  data.frame(circular_smooth(sharp$time, sharp$value, method = "loess", span = s), span = factor(s))
+  fit <- circular_smooth(sharp$time, sharp$value, method = "loess", span = s)
+  data.frame(fit, span = factor(s))
 })
 spans <- do.call(rbind, spans)
 
@@ -285,28 +395,30 @@ ggplot(sharp, aes(x = time, y = value)) +
   labs(x = "time [h]")
 ```
 
-Loess can also be made robust. Here `family = "symmetric"` protects the curve from an outlier sample:
+**Options for GAM.** `k` is the upper limit for the flexibility. Below this limit the GAM finds out
+by itself how wiggly the curve has to be. So a `k` that is too small makes the curve wrong, while a
+larger one changes little. `gamma` is an option of `mgcv::gam()` that asks for a smoother curve:
 
-```{r, fig.alt = "Ordinary loess is pulled up by outliers, robust loess is not"}
-d <- make_data(time_2h, acrophase = 6, error_sd = 0.2)
-d$value[c(37, 38)] <- 5
+```{r, fig.alt = "GAM with different k and gamma"}
+fits <- list(
+  "k = 4" = circular_smooth(sharp$time, sharp$value, k = 4),
+  "k = 10 (default)" = circular_smooth(sharp$time, sharp$value, k = 10),
+  "k = 10, gamma = 5" = circular_smooth(sharp$time, sharp$value, k = 10, gamma = 5)
+)
+options_gam <- do.call(rbind, fits)
+options_gam$option <- factor(rep(names(fits), each = 200), names(fits))
 
-ordinary <- circular_smooth(d$time, d$value, method = "loess", span = 0.5)
-robust <- circular_smooth(d$time, d$value, method = "loess", span = 0.5, family = "symmetric")
-loess_type <- rep(factor(c("ordinary", "robust")), each = nrow(ordinary))
-
-ggplot(d, aes(x = time, y = value)) +
+ggplot(sharp, aes(x = time, y = value)) +
   geom_point(size = 0.8, colour = "grey50") +
-  geom_line(data = rbind(ordinary, robust), aes(colour = loess_type), linewidth = 0.8) +
-  colours_compare +
+  geom_line(data = options_gam, aes(colour = option), linewidth = 0.8) +
   scale_x_continuous(breaks = seq(0, 24, 6)) +
-  labs(x = "time [h]", colour = "loess")
+  labs(x = "time [h]", colour = NULL)
 ```
 
 ## `cosinor_curve()`: the theoretical curve from the parameters
 
-If amplitude, acrophase and mesor are known, no data are necessary to draw the curve. A typical use is a table with
-results where the original data are not at hand.
+If amplitude, acrophase and mesor are known, no data are necessary to draw the curve. A typical use
+is a table with results where the original data are not at hand.
 
 ```{r, fig.alt = "Three theoretical cosinor curves"}
 rhythm <- c("reference", "larger amplitude", "later acrophase and higher mesor")
@@ -321,8 +433,8 @@ ggplot(theory, aes(x = time, y = value, colour = id)) +
   labs(x = "time [h]", colour = NULL)
 ```
 
-It also takes the sine and cosine coefficients, so the output of `run_cosinor()` can be used directly. We sort the genes by
-acrophase, so that the peak moves from left to right:
+It also takes the sine and cosine coefficients, so the output of `run_cosinor()` can be used
+directly. We sort the genes by acrophase, so that the peak moves from left to right:
 
 ```{r, fig.height = 2.8, fig.alt = "Data and fitted cosinor curves for the three most significant genes"}
 top <- head(result[order(result$P.Value), ], 3)
@@ -358,8 +470,9 @@ circular_distance(x = 1, y = 23)
 circular_distance(x = 15, y = 20)
 ```
 
-It is vectorized, so it can be used to compare the acrophases of many genes between two conditions. In this example all genes
-shift by 3h. Simple subtraction makes it look as if some genes shifted by 21h in the other direction.
+It is vectorized, so it can be used to compare the acrophases of many genes between two conditions.
+In this example all genes shift by 3h. Simple subtraction makes it look as if some genes shifted by
+21h in the other direction.
 
 ```{r, fig.height = 2.8, fig.alt = "Histogram of phase differences, by subtraction and by circular_distance"}
 control <- runif(300, 0, 24)
@@ -380,8 +493,8 @@ ggplot(differences, aes(x = difference)) +
 
 ## `circular_distance_reference()`: the closest reference
 
-The distance without direction from one value to many others. For example, at which sampled timepoint should a gene
-with an acrophase of 23.5 have its highest expression?
+The distance without direction from one value to many others. For example, at which sampled
+timepoint should a gene with an acrophase of 23.5 have its highest expression?
 
 ```{r}
 timepoints <- c(1, 5, 9, 13, 17, 21)
@@ -407,13 +520,23 @@ The usual comparison fails, because no number is larger than 23 and smaller than
 1 >= 23 & 1 < 5
 ```
 
-The start of the window is included and the end is not, so neighbouring windows never share a gene. Like all functions here
-it takes many values at once:
+The start of the window is included and the end is not, so neighbouring windows never share a gene.
+Like all functions here it takes many values at once:
 
 ```{r}
 acrophases <- c(geneA = 22, geneB = 23, geneC = 1, geneD = 5, geneE = 12)
 is_morning <- circular_intersect(acrophases, window = c(23, 5))
 names(acrophases)[is_morning]
+```
+
+**How it works.** The clock is turned so that the window opens at 0. What remains is a simple
+question: is the time since opening smaller than the width of the window? For 23 to 5 the width is
+6h:
+
+```{r}
+since_opening <- circular_shift(acrophases, origin = 23)
+since_opening
+since_opening < 6
 ```
 
 ## `circular_windows()`: sliding windows around the clock
@@ -424,8 +547,16 @@ Creates windows that cover the day, including those that cross midnight.
 circular_windows(width = 6, start = 23)
 ```
 
-With a `step` smaller than the width the windows overlap. Together with `circular_intersect()` we can then walk around the
-clock, for example to run an enrichment analysis per window. Here we simply count significant genes:
+**Options.** `step` is the distance between two windows, `start` is where the first one begins. With
+a `step` smaller than the width the windows overlap and the result is smoother, but each gene is
+counted several times:
+
+```{r}
+circular_windows(width = 6, step = 3, start = 23)
+```
+
+Together with `circular_intersect()` we can then walk around the clock, for example to run an
+enrichment analysis per window. Here we simply count significant genes:
 
 ```{r, fig.alt = "Number of genes per sliding window"}
 significant <- result[result$adj.P.Val < 0.05, ]
@@ -443,8 +574,8 @@ ggplot(windows, aes(x = window, y = genes)) +
 
 # Summarize acrophases
 
-For this section we use a typical situation: a large group of genes that peaks around midnight, and a smaller one
-in the early afternoon.
+For this section we use a typical situation: a large group of genes that peaks around midnight, and
+a smaller one in the early afternoon.
 
 ```{r}
 acrophases <- c(rnorm(600, mean = 0, sd = 2), rnorm(300, mean = 14, sd = 2)) %% 24
@@ -459,8 +590,10 @@ mean(c(23, 1))
 circular_mean(c(23, 1))
 ```
 
-The ordinary mean of the group around midnight is far away from every single gene. Each point is one gene, and the distance to
-the center has no meaning.
+**How it works.** Every gene is an arrow from the center of a clock to its acrophase. The arrows are
+averaged, and the direction of the average arrow is the circular mean. The ordinary mean of the
+group around midnight is far away from every single gene. Each point is one gene, and the distance
+to the center has no meaning.
 
 ```{r, fig.width = 4, fig.height = 4.2, fig.alt = "Clock plot with genes around midnight, the ordinary mean points to noon"}
 midnight_group <- acrophases[group == "midnight"]
@@ -494,8 +627,8 @@ circular_mean(c(0, 12))
 
 ## `circular_variance()`: do the genes agree on a time?
 
-The value is between 0 (all the same) and 1 (no common direction). The ordinary variance would report a huge
-spread for the group around midnight, just because it is cut in two.
+The value is between 0 (all the same) and 1 (no common direction). The ordinary variance would
+report a huge spread for the group around midnight, just because it is cut in two.
 
 ```{r}
 # The same spread, once around midnight and once around noon
@@ -505,7 +638,10 @@ c(midnight = var(midnight_group), noon = var(noon_group))
 c(midnight = circular_variance(midnight_group), noon = circular_variance(noon_group))
 ```
 
-It can be used to rank groups by how synchronous they are:
+**How it works.** It is one minus the length of the average arrow from above. If all genes agree,
+the average arrow has the full length of 1 and the variance is 0. If the genes point in all
+directions, the arrows cancel each other out, the average arrow is short, and the variance is close
+to 1. So it can be used to rank groups by how synchronous they are:
 
 ```{r}
 groups <- list(
@@ -518,7 +654,8 @@ sapply(groups, circular_variance)
 
 ## `circular_density()`: the distribution of acrophases
 
-An ordinary density drops at both ends of the day, exactly where most of the genes are. The circular one does not.
+An ordinary density drops at both ends of the day, exactly where most of the genes are. The circular
+one does not.
 
 ```{r, fig.alt = "Ordinary density drops at 0 and 24, circular density does not"}
 ordinary <- density(acrophases, bw = 0.5, from = 0, to = 24)
@@ -535,8 +672,44 @@ ggplot(densities, aes(x = time, y = density, colour = method)) +
   labs(x = "acrophase [h]", colour = NULL)
 ```
 
-Weights can be used to ask not only where most genes are, but where the strong rhythms are. Here the smaller afternoon group
-has larger amplitudes:
+**How it works.** A density puts a small bell curve on every value and adds them up. For a gene at
+23.9 half of the bell is after midnight and gets lost. As for the smooth curves, the data are
+therefore copied to the front and rear. The density is calculated for all copies, and the part
+between the dashed lines is returned, scaled to an area of 1:
+
+```{r, fig.width = 7, fig.alt = "Histogram of the data and their copies with a density curve"}
+copies <- data.frame(
+  time = c(acrophases - 24, acrophases, acrophases + 24),
+  data = factor(rep(c("copy", "original", "copy"), each = 900), c("original", "copy"))
+)
+
+ggplot(copies, aes(x = time)) +
+  geom_histogram(
+    aes(y = after_stat(count / sum(count)), fill = data), breaks = seq(-24, 48, 1)
+  ) +
+  geom_density(bw = 0.5) +
+  geom_vline(xintercept = c(0, 24), linetype = "dashed") +
+  scale_fill_manual(values = c("#257de0", "grey80")) +
+  scale_x_continuous(breaks = seq(-24, 48, 12)) +
+  labs(x = "acrophase [h]", y = "density")
+```
+
+**Options.** The bandwidth `bw` is the width of the bells in hours and the most important option. If
+it is too small the curve shows noise, if it is too large the groups melt together:
+
+```{r, fig.alt = "Density with three bandwidths"}
+bandwidths <- lapply(c(0.2, 1, 4), function(bw) {
+  data.frame(circular_density(acrophases, density_args = list(bw = bw)), bw = factor(bw))
+})
+
+ggplot(do.call(rbind, bandwidths), aes(x = time, y = density, colour = bw)) +
+  geom_line(linewidth = 0.8) +
+  scale_x_continuous(breaks = seq(0, 24, 6)) +
+  labs(x = "acrophase [h]", colour = "bw [h]")
+```
+
+Weights can be used to ask not only where most genes are, but where the strong rhythms are. Here the
+smaller afternoon group has larger amplitudes:
 
 ```{r, fig.alt = "Density with and without amplitude weights"}
 amplitudes <- ifelse(group == "midnight", runif(900, 0.2, 0.6), runif(900, 1, 2))
@@ -568,8 +741,8 @@ ggplot(d, aes(x = time, y = density)) +
 
 ## `circular_peaks()`: let the data define the windows
 
-Finds the peaks of a density, also if one is right at midnight, and puts a window around each. This defines "midnight genes"
-and "afternoon genes" without choosing the time windows by hand.
+Finds the peaks of a density, also if one is right at midnight, and puts a window around each. This
+defines "midnight genes" and "afternoon genes" without choosing the time windows by hand.
 
 ```{r}
 d <- circular_density(acrophases, density_args = list(bw = 1))
@@ -598,6 +771,26 @@ ggplot(d, aes(x = time, y = density)) +
   labs(x = "acrophase [h]")
 ```
 
+**How it works.** A peak is a point that is higher than its neighbours. The curve is treated as a
+ring, so the last point before 24h and the first one after 0h are neighbours. There is no test
+whether a peak is meaningful, so the curve decides on the result. A density with a small bandwidth
+has many peaks:
+
+```{r}
+sapply(c("0.1" = 0.1, "0.5" = 0.5, "1" = 1), function(bw) {
+  d <- circular_density(acrophases, density_args = list(bw = bw))
+  nrow(circular_peaks(d$time, d$density))
+})
+```
+
+**Options.** Use `n` to get only the highest peaks, and `width` to define how much around each peak
+is included:
+
+```{r}
+circular_peaks(d$time, d$density, n = 1, width = 4)
+circular_peaks(d$time, d$density, n = 1, width = 8)
+```
+
 It works for any periodic curve. How many peaks per day does this gene have?
 
 ```{r}
@@ -612,8 +805,16 @@ circular_peaks(fit$time, fit$value)
 
 ## `circular_shift()`: start the day at another time
 
-A plot from 0 to 24 tears the group around midnight apart. `circular_shift()` moves the cut to a place where nothing
-happens. Shift the data and the axis breaks, and label the breaks with the original times.
+**How it works.** The new value is the time that has passed since `origin`. If the day starts at 7,
+then 8 becomes 1, and 1 in the night becomes 18. Nothing else changes, all distances stay the same:
+
+```{r}
+circular_shift(c(7, 8, 23, 1), origin = 7)
+```
+
+A plot from 0 to 24 tears the group around midnight apart. `circular_shift()` moves the cut to a
+place where nothing happens. Shift the data and the axis breaks, and label the breaks with the
+original times.
 
 ```{r, fig.height = 3.2, fig.width = 7, fig.alt = "The midnight group is torn apart, and in one piece after shifting"}
 genes <- data.frame(acrophase = acrophases, amplitude = amplitudes, group = group)
@@ -635,7 +836,8 @@ ggplot(genes, aes(x = circular_shift(acrophase, 7), y = amplitude, colour = grou
   larger_legend
 ```
 
-It is also useful for sorting, for example to have the rows of a heatmap begin with the evening genes:
+It is also useful for sorting, for example to have the rows of a heatmap begin with the evening
+genes:
 
 ```{r}
 x <- c(geneA = 3, geneB = 23, geneC = 13, geneD = 19)
@@ -645,14 +847,44 @@ x[order(circular_shift(x, 18))]
 
 ## `circular_rect()`: shade the night
 
-Returns the coordinates for `geom_rect()`. A window that runs over the edge of the plot is split in two.
+Returns the coordinates for `geom_rect()`. A window that runs over the edge of the plot is split in
+two.
+
+**How it works.** First the start of the window is translated to its position in the plot. If start
+plus length is still inside of the plot, one rectangle is sufficient. If not, the first rectangle
+ends at the right edge and the second one continues at the left edge. Whether a split is necessary
+depends on `origin`:
 
 ```{r}
 circular_rect(from = 23, to = 5)
 circular_rect(from = 23, to = 5, origin = 18)
 ```
 
-Together with `circular_shift()` and `geom_circular_smooth()`. The same `origin` is used for data, breaks and the shaded night:
+**Options.** This is the same window from 23 to 5 in plots that start at different times:
+
+```{r, fig.height = 2.4, fig.width = 7, fig.alt = "The same window in plots with three different origins"}
+origins <- c(0, 2, 18)
+rects <- lapply(origins, function(o) {
+  data.frame(circular_rect(from = 23, to = 5, origin = o), origin = paste("origin =", o))
+})
+rects <- do.call(rbind, rects)
+rects$origin <- factor(rects$origin, paste("origin =", origins))
+
+labels <- expand.grid(time = seq(0, 21, 3), origin = origins)
+labels$x <- (labels$time - labels$origin) %% 24
+labels$origin <- factor(paste("origin =", labels$origin), levels(rects$origin))
+
+ggplot(rects) +
+  geom_rect(aes(xmin = xmin, xmax = xmax, ymin = 0, ymax = 1), fill = "#257de0", alpha = 0.4) +
+  geom_text(data = labels, aes(x = x, y = -0.15, label = time), size = 3) +
+  facet_wrap(~origin) +
+  scale_x_continuous(limits = c(-0.5, 24.5), breaks = NULL) +
+  scale_y_continuous(breaks = NULL) +
+  labs(x = "time [h]", y = NULL)
+```
+
+Together with `circular_shift()` and `geom_circular_smooth()`. The same `origin` is used for data,
+breaks and the shaded night:
 
 ```{r, fig.alt = "A gene peaking at 23h with the day starting at noon and the night shaded"}
 d <- make_data(time, acrophase = 23, mesor = 6, error_sd = 0.2)
@@ -683,7 +915,8 @@ make_data(time = c(0, 6, 12, 18), amplitude = 2, acrophase = 6)
 make_data(time = c(0, 6, 12, 18), amplitude = 2, acrophase = 6, error_sd = 0)
 ```
 
-How often do we call a gene rhythmic if there is no rhythm at all? By definition, in 5% of cases at `P < 0.05`:
+How often do we call a gene rhythmic if there is no rhythm at all? By definition, in 5% of cases at
+`P < 0.05`:
 
 ```{r}
 no_rhythm <- t(replicate(2000, make_data(time, amplitude = 0, error_sd = 1)$value))
