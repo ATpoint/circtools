@@ -1,5 +1,5 @@
 
-<!-- README.md is generated from README.Rmd. Edit README.Rmd and run rmarkdown::render("README.Rmd") -->
+<!-- README.md is generated automatically. Only edit README.Rmd, an action on GitHub does the rest. -->
 
 # circtools
 
