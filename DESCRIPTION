@@ -23,6 +23,6 @@ Suggests:
     testthat (>= 3.0.0)
 VignetteBuilder: knitr
 Config/testthat/edition: 3
-URL: https://github.com/atpoint/circtools
+URL: https://atpoint.github.io/circtools/, https://github.com/atpoint/circtools
 BugReports: https://github.com/atpoint/circtools/issues
 Config/roxygen2/version: 8.1.0

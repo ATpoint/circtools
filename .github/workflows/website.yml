@@ -1,0 +1,55 @@
+name: Website
+
+# Renders the vignette and the help pages with pkgdown and puts them on GitHub Pages.
+# Runs only if a file changed that has an influence on the result.
+#   main -> https://atpoint.github.io/circtools/
+#   dev  -> https://atpoint.github.io/circtools/dev/
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'R/**'
+      - 'man/**'
+      - 'vignettes/**'
+      - 'DESCRIPTION'
+      - 'NEWS.md'
+      - 'README.md'
+      - '_pkgdown.yml'
+      - '.github/workflows/website.yml'
+  # Adds a button on GitHub to run it by hand
+  workflow_dispatch:
+
+# Necessary to push to the gh-pages branch
+permissions:
+  contents: write
+
+# One run at a time, so that main and dev do not get into each other's way
+concurrency: website
+
+jobs:
+
+  website:
+
+    runs-on: ubuntu-latest
+    container: bioconductor/bioconductor_docker:RELEASE_3_22
+
+    steps:
+
+      - uses: actions/checkout@v5
+
+      - name: Install dependencies
+        run: |
+          Rscript -e 'BiocManager::install(c("limma", "ggplot2", "circacompare", "BiocParallel", "knitr", "rmarkdown", "pkgdown"))'
+          apt-get -qq update && apt-get -qq install -y rsync
+
+      - name: Render website
+        run: Rscript -e 'pkgdown::build_site_github_pages(dest_dir = "site", new_process = FALSE)'
+
+      - name: Publish
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: site
+          branch: gh-pages
+          target-folder: ${{ github.ref_name == 'dev' && 'dev' || '' }}
+          clean: false

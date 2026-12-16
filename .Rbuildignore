@@ -1,1 +1,5 @@
 .git*
+^README\.Rmd$
+^_pkgdown\.yml$
+^docs$
+^site$
