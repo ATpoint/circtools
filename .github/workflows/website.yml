@@ -44,7 +44,9 @@ jobs:
           apt-get -qq update && apt-get -qq install -y rsync
 
       - name: Render website
-        run: Rscript -e 'pkgdown::build_site_github_pages(dest_dir = "site", new_process = FALSE)'
+        run: |
+          R CMD INSTALL .
+          Rscript -e 'pkgdown::build_site_github_pages(dest_dir = "site", new_process = FALSE)'
 
       - name: Publish
         uses: JamesIves/github-pages-deploy-action@v4
