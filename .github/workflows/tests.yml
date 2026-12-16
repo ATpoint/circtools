@@ -18,13 +18,12 @@ jobs:
 
     steps:
 
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
 
-      # Run everything via the Bioconductor docker image as it has almost all dependencies preinstalled
+      # Run everything via the Bioconductor docker image as it has almost all dependencies preinstalled.
+      # The check includes the tests, the examples and the vignette.
       - name: devtools-check-docker
         run: |
-          bioc_install='BiocManager::install(c("limma", "ggplot2"))'
-          dev_check='devtools::check("/circtools/", error_on = "error")'
-          dev_doc='devtools::document("/circtools/")'
-          testthat='testthat::test_file("/circtools/tests/testthat/all_tests.R")'
-          docker run -v "$(pwd)":"/circtools/" bioconductor/bioconductor_docker:RELEASE_3_22 Rscript --vanilla -e "${bioc_install}; ${dev_check}; ${dev_doc}; ${testthat}"
+          install='BiocManager::install(c("limma", "ggplot2", "mgcv", "circular", "circacompare", "BiocParallel", "knitr", "rmarkdown", "testthat"))'
+          check='devtools::check("/circtools/", document = FALSE, error_on = "warning")'
+          docker run -v "$(pwd)":"/circtools/" bioconductor/bioconductor_docker:RELEASE_3_22 Rscript --vanilla -e "${install}; ${check}"

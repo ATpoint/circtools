@@ -4,18 +4,44 @@ export(circular_density)
 export(circular_distance)
 export(circular_distance_reference)
 export(circular_intersect)
+export(circular_mean)
+export(circular_peaks)
+export(circular_rect)
+export(circular_shift)
+export(circular_smooth)
+export(circular_variance)
+export(circular_windows)
+export(cosinor_curve)
+export(cosinor_power)
+export(geom_circular_smooth)
 export(make_data)
 export(make_design)
 export(rad2period)
+export(run_circa_single)
 export(run_cosinor)
-export(run_model_selection)
-importFrom(limma,eBayes)
-importFrom(limma,is.fullrank)
-importFrom(limma,lmFit)
-importFrom(limma,selectModel)
-importFrom(limma,topTable)
+importFrom(limma,
+  eBayes,
+  is.fullrank,
+  lmFit,
+  topTable
+)
 importFrom(methods,is)
-importFrom(methods,new)
-importFrom(stats,density)
-importFrom(stats,model.matrix)
-importFrom(stats,rnorm)
+importFrom(mgcv,
+  gam,
+  s
+)
+importFrom(stats,
+  density,
+  lm,
+  loess,
+  loess.control,
+  model.matrix,
+  p.adjust,
+  pf,
+  predict,
+  qf,
+  qnorm,
+  qt,
+  rnorm
+)
+importFrom(utils,head)
