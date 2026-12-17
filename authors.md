@@ -7,7 +7,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/atpoint/circtools/blob/dev/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/atpoint/circtools/blob/main/DESCRIPTION)
 
 Bender A (2026). *circtools: Analysis and Visualization of Circular and
 Circadian Data*. R package version 0.2.0,
