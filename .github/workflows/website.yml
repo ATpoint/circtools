@@ -1,0 +1,70 @@
+name: Website
+
+# Renders README.Rmd to README.md, and the vignette and the help pages with pkgdown for GitHub Pages.
+# Runs only if a file changed that has an influence on the result.
+#   main -> https://atpoint.github.io/circtools/
+#   dev  -> https://atpoint.github.io/circtools/dev/
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'R/**'
+      - 'man/**'
+      - 'vignettes/**'
+      - 'DESCRIPTION'
+      - 'NEWS.md'
+      - 'README.Rmd'
+      - '_pkgdown.yml'
+      - '.github/workflows/website.yml'
+  # Adds a button on GitHub to run it by hand
+  workflow_dispatch:
+
+# Necessary to push README.md and the gh-pages branch
+permissions:
+  contents: write
+
+# One run at a time, so that main and dev do not get into each other's way
+concurrency: website
+
+jobs:
+
+  website:
+
+    runs-on: ubuntu-latest
+    container: bioconductor/bioconductor_docker:RELEASE_3_22
+
+    steps:
+
+      - uses: actions/checkout@v5
+
+      - name: Install dependencies
+        run: |
+          Rscript -e 'BiocManager::install(c("limma", "ggplot2", "circacompare", "BiocParallel", "knitr", "rmarkdown", "pkgdown"))'
+          apt-get -qq update && apt-get -qq install -y rsync
+
+      - name: Render README
+        run: |
+          R CMD INSTALL .
+          Rscript -e 'rmarkdown::render("README.Rmd")'
+
+      # Only if the README changed. Commits by an action do not start the actions again.
+      - name: Commit README
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md man/figures
+          git diff --cached --quiet || (git commit -m "Render README" && git pull --rebase && git push)
+
+      - name: Render website
+        run: |
+          Rscript -e 'pkgdown::build_site_github_pages(dest_dir = "site", new_process = FALSE)'
+
+      - name: Publish
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: site
+          branch: gh-pages
+          target-folder: ${{ github.ref_name == 'dev' && 'dev' || '' }}
+          clean: false

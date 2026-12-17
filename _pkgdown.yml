@@ -1,0 +1,25 @@
+url: https://atpoint.github.io/circtools/
+template:
+  bootstrap: 5
+
+reference:
+  - title: Rhythmicity
+    contents: [run_cosinor, run_circa_single, make_design, cosinor_power]
+  - title: Curves
+    contents: [geom_circular_smooth, circular_smooth, cosinor_curve]
+  - title: Compare and select timepoints
+    contents: [circular_distance, circular_distance_reference, circular_intersect, circular_windows]
+  - title: Summarize timepoints
+    contents: [circular_mean, circular_variance, circular_density, circular_peaks]
+  - title: Plots that do not cut through the night
+    contents: [circular_shift, circular_rect]
+  - title: Helpers
+    contents: [make_data, rad2period]
+
+navbar:
+  structure:
+    left: [vignette, reference, news]
+  components:
+    vignette:
+      text: Vignette
+      href: articles/circtools.html

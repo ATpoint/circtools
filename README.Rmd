@@ -1,0 +1,183 @@
+---
+output:
+  github_document:
+    html_preview: false
+---
+
+<!-- README.md is generated automatically. Only edit README.Rmd, an action on GitHub does the rest. -->
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.path = "man/figures/README-", dpi = 200, dev = "png",
+  fig.width = 6, fig.height = 3.4
+)
+library(ggplot2)
+theme_set(
+  theme_classic(base_size = 12) +
+    theme(
+      legend.position = "top", strip.background = element_blank(),
+      plot.title = element_text(face = "bold")
+    )
+)
+options(
+  ggplot2.discrete.colour = c("#257de0", "#f47230"), ggplot2.discrete.fill = c("#257de0", "#f47230")
+)
+```
+
+# circtools
+
+![CI](https://github.com/ATpoint/circtools/actions/workflows/tests.yml/badge.svg)
+![Website](https://github.com/ATpoint/circtools/actions/workflows/website.yml/badge.svg)
+
+**Analysis and visualization of circadian and other circular data in R.**
+
+### 📖 [Read the vignette with examples and plots for every function](https://atpoint.github.io/circtools/articles/circtools.html)
+
+[Website](https://atpoint.github.io/circtools/) ·
+[All functions](https://atpoint.github.io/circtools/reference/) ·
+[What is new](https://atpoint.github.io/circtools/news/)
+
+## Why?
+
+What is the average of 23:00 and 01:00? Midnight, of course. R disagrees:
+
+```{r}
+mean(c(23, 1))
+
+library(circtools)
+circular_mean(c(23, 1))
+```
+
+A clock has no beginning and no end, but most functions treat time as a straight line that is cut at
+midnight. Results are then wrong for everything that happens close to this cut. The functions in this
+package know that 24 is followed by 0.
+
+```{r, include = FALSE}
+set.seed(1)
+zt <- rep(seq(1, 21, by = 4), each = 4)
+acrophases <- c(rnorm(600, mean = 0, sd = 2), rnorm(300, mean = 14, sd = 2)) %% 24
+colours_compare <- scale_colour_manual(values = c("#f47230", "#257de0"))
+hours <- scale_x_continuous(breaks = seq(0, 24, 6), limits = c(0, 24))
+```
+
+```{r curves, echo = FALSE, fig.show = "hide"}
+d <- make_data(zt, acrophase = 3, error_sd = 0.15)
+curves <- c("geom_smooth()", "geom_circular_smooth()")
+curves <- factor(curves, curves)
+ggplot(d, aes(x = time, y = value)) +
+  geom_point(colour = "grey50") +
+  geom_smooth(
+    aes(colour = curves[1]), method = "gam", formula = y ~ s(x, bs = "cc", k = 6), se = FALSE
+  ) +
+  geom_circular_smooth(aes(colour = curves[2]), se = FALSE) +
+  colours_compare + hours +
+  labs(title = "Curves that close at midnight", x = "time [h]", y = "expression", colour = NULL)
+```
+
+```{r density, echo = FALSE, fig.show = "hide"}
+ordinary <- density(acrophases, bw = 0.7, from = 0, to = 24)
+densities <- rbind(
+  data.frame(time = ordinary$x, density = ordinary$y, method = "density()"),
+  data.frame(circular_density(acrophases, density_args = list(bw = 0.7)), method = "circular_density()")
+)
+densities$method <- factor(densities$method, c("density()", "circular_density()"))
+ggplot(densities, aes(x = time, y = density, colour = method)) +
+  geom_line(linewidth = 1) +
+  colours_compare + hours +
+  labs(title = "Densities that do not drop at midnight", x = "acrophase [h]", colour = NULL)
+```
+
+```{r peaks, echo = FALSE, fig.show = "hide"}
+d <- circular_density(acrophases, density_args = list(bw = 1))
+peaks <- circular_peaks(d$time, d$density, n = 2, width = 6)
+windows <- circular_rect(peaks$start, peaks$end)
+windows$genes <- factor(c("midnight", "afternoon")[windows$window], c("midnight", "afternoon"))
+ggplot(d, aes(x = time, y = density)) +
+  geom_rect(
+    data = windows, aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf, fill = genes),
+    inherit.aes = FALSE, alpha = 0.25
+  ) +
+  geom_line(linewidth = 1) +
+  hours +
+  labs(title = "Peaks and windows found from the data", x = "acrophase [h]", fill = NULL)
+```
+
+```{r shift, echo = FALSE, fig.show = "hide"}
+d <- make_data(zt, acrophase = 23, mesor = 6, error_sd = 0.2)
+ggplot(d, aes(x = circular_shift(time, 12), y = value)) +
+  geom_rect(
+    data = circular_rect(from = 12, to = 24, origin = 12), inherit.aes = FALSE, alpha = 0.12,
+    aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf)
+  ) +
+  geom_point() +
+  geom_circular_smooth(colour = "#257de0") +
+  scale_x_continuous(breaks = circular_shift(unique(zt), 12), labels = unique(zt)) +
+  labs(title = "Days that start whenever you want", x = "time [h]", y = "expression")
+```
+
+| | |
+|:-:|:-:|
+| [![Curve that closes at midnight](man/figures/README-curves-1.png)](https://atpoint.github.io/circtools/articles/circtools.html#curves) | [![Density that does not drop at midnight](man/figures/README-density-1.png)](https://atpoint.github.io/circtools/articles/circtools.html#summarize-acrophases) |
+| [![Two peaks with a window around each](man/figures/README-peaks-1.png)](https://atpoint.github.io/circtools/articles/circtools.html#summarize-acrophases) | [![Day that starts at noon with shaded night](man/figures/README-shift-1.png)](https://atpoint.github.io/circtools/articles/circtools.html#plots-that-do-not-cut-through-the-night) |
+
+*Simulated data. Click on a plot to get to the explanation and the code in the vignette.*
+
+## Example
+
+Find rhythmic genes, and draw the most significant one:
+
+```{r example, fig.height = 3, fig.alt = "The most rhythmic gene with a smooth curve"}
+library(circtools)
+library(ggplot2)
+
+# 100 genes, sampled every 4h with four replicates. The first ten are rhythmic.
+set.seed(1)
+time <- rep(seq(1, 21, by = 4), each = 4)
+expression <- matrix(rnorm(100 * length(time), mean = 8, sd = 0.4), nrow = 100)
+for (i in 1:10) expression[i, ] <- make_data(time, acrophase = 2 * i, mesor = 8, error_sd = 0.4)$value
+rownames(expression) <- paste0("gene", 1:100)
+
+result <- run_cosinor(expression, time)
+result <- result[order(result$P.Value), ]
+head(result[, c("adj.P.Val", "amplitude", "acrophase", "mesor")], 3)
+
+d <- data.frame(time = time, expression = expression[result$id[1], ])
+ggplot(d, aes(x = time, y = expression)) +
+  geom_point() +
+  geom_circular_smooth()
+```
+
+## Installation
+
+```{r, eval = FALSE}
+if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+BiocManager::install("atpoint/circtools")
+```
+
+The package is lightweight. Its only direct dependency that does not come with R is limma. Everything
+else is optional:
+
+| Package | Necessary for |
+|:--|:--|
+| ggplot2 | `geom_circular_smooth()` and the plots in the examples |
+| circacompare | `run_circa_single()` |
+| BiocParallel | using several cores in `run_circa_single()` |
+
+To get all of these, and the vignette inside of R with `vignette("circtools")`:
+
+```{r, eval = FALSE}
+BiocManager::install("atpoint/circtools", build_vignettes = TRUE, dependencies = TRUE)
+```
+
+## Functions
+
+| I want to ... | Function |
+|:--|:--|
+| test genes for rhythmicity | `run_cosinor()`, `run_circa_single()`, `make_design()` |
+| plan the number of replicates | `cosinor_power()` |
+| draw a curve through time course data | `geom_circular_smooth()`, `circular_smooth()`, `cosinor_curve()` |
+| compare two timepoints | `circular_distance()`, `circular_distance_reference()` |
+| select everything inside of a time window | `circular_intersect()`, `circular_windows()` |
+| summarize many acrophases | `circular_mean()`, `circular_variance()`, `circular_density()`, `circular_peaks()` |
+| make a plot that does not cut through the night | `circular_shift()`, `circular_rect()` |
+| simulate data, convert units | `make_data()`, `rad2period()` |
